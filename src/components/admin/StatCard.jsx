@@ -1,13 +1,17 @@
 import React from 'react'
 
-// tarjeta con un número del dashboard
+/**
+ * StatCard (Estilo Editorial Étage):
+ * - Contenedor blanco nítido con borde fino (border-[#101010]/20).
+ * - Sin backdrop-blur ni sombras flotantes.
+ * - Titular de métrica en Old Standard TT y leyendas en Golos Text / mono.
+ */
 export default function StatCard({
   title,
   value,
   subtitle,
   icon: Icon,
   trend,
-  colorVariant = 'accent',
   isLoading = false,
 }) {
   return (

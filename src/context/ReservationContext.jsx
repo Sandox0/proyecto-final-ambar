@@ -1,9 +1,13 @@
-import { createContext, useContext } from 'react'
+import React, { createContext, useContext } from 'react'
 import { useReservations } from '../hooks/useReservations'
 
-// para compartir las reservas entre cliente y admin
 const ReservationContext = createContext(null)
 
+/**
+ * Proveedor global de estado de reservas.
+ * Permite que tanto el Módulo Cliente como el Módulo Administrador compartan
+ * la misma fuente de verdad en memoria y reactividad sincronizada.
+ */
 export function ReservationProvider({ children }) {
   const reservationState = useReservations()
 
@@ -14,6 +18,13 @@ export function ReservationProvider({ children }) {
   )
 }
 
+/**
+ * Hook para consumir el contexto de reservas en cualquier componente.
+ */
 export function useReservationContext() {
-  return useContext(ReservationContext)
+  const context = useContext(ReservationContext)
+  if (!context) {
+    throw new Error('useReservationContext debe ser utilizado dentro de un ReservationProvider')
+  }
+  return context
 }

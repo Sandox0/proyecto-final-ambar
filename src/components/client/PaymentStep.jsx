@@ -1,317 +1,299 @@
-import React, { useState } from 'react'
-import { CreditCard, Smartphone, ShieldCheck, ArrowLeft, AlertCircle, Lock } from 'lucide-react'
+import React, { useState, useMemo } from 'react'
+import {
+  CreditCard,
+  Smartphone,
+  Building2,
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  ShieldAlert,
+} from 'lucide-react'
+import { useRestaurantSettings } from '../../hooks/useRestaurantSettings'
+import SimulatedQrPanel from './SimulatedQrPanel'
+import CardPaymentForm, { validateCardForm } from './CardPaymentForm'
 
-// paso 3: pago simulado, no se guardan datos reales
-export const DEPOSIT_PER_GUEST = 50
+const PAYMENT_METHODS = [
+  {
+    id: 'tarjeta',
+    label: 'Tarjeta',
+    subtitle: 'Crédito / Débito (simulado)',
+    icon: CreditCard,
+  },
+  {
+    id: 'yape',
+    label: 'Yape',
+    subtitle: 'QR y número simulado',
+    icon: Smartphone,
+  },
+  {
+    id: 'plin',
+    label: 'Plin',
+    subtitle: 'QR y número simulado',
+    icon: Smartphone,
+  },
+  {
+    id: 'transferencia',
+    label: 'Transferencia',
+    subtitle: 'Cuenta bancaria simulada',
+    icon: Building2,
+  },
+]
 
-const onlyDigits = (value) => value.replace(/\D/g, '')
-
-const formatCardNumber = (value) =>
-  onlyDigits(value)
-    .slice(0, 16)
-    .replace(/(.{4})/g, '$1 ')
-    .trim()
-
-const formatExpiry = (value) => {
-  const digits = onlyDigits(value).slice(0, 4)
-  return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
-}
-
-function isExpiryValid(value) {
-  const match = /^(\d{2})\/(\d{2})$/.exec(value)
-  if (!match) return false
-  const month = Number(match[1])
-  const year = 2000 + Number(match[2])
-  if (month < 1 || month > 12) return false
-  const now = new Date()
-  const lastDay = new Date(year, month, 0, 23, 59, 59)
-  return lastDay >= now
-}
-
+/**
+ * PaymentStep (Paso 5 del Wizard — Pago Simulado para Prototipo):
+ * - Aviso explícito: "Pago simulado para prototipo, no se realiza ningún cobro real".
+ * - Fórmula exacta: Total ahora = 50% del total de platos; Pendiente en local = otro 50% del total de platos.
+ * - 4 métodos obligatorios: Tarjeta (validación de formato, solo últimos 4 dígitos), Yape, Plin, Transferencia.
+ */
 export default function PaymentStep({
-  guests,
-  date,
-  time,
+  guests = 2,
+  items = [],
+  preOrderSubtotal = 0,
+  paymentMethod = '',
+  onSelectPaymentMethod,
+  onConfirmPayment,
   onBack,
-  onConfirm,
   isSubmitting = false,
   errorMessage = '',
 }) {
-  const total = Number(guests || 1) * DEPOSIT_PER_GUEST
+  const [cardForm, setCardForm] = useState({
+    number: '',
+    expiry: '',
+    cvv: '',
+    holder: '',
+  })
+  const [validationError, setValidationError] = useState('')
 
-  const [method, setMethod] = useState('card')
-  const [card, setCard] = useState({ holder: '', number: '', expiry: '', cvv: '' })
-  const [yapeCode, setYapeCode] = useState('')
-  const [errors, setErrors] = useState({})
+  const { calculatePaymentBreakdown } = useRestaurantSettings()
+  const guestsCount = Number(guests || 2)
+  const {
+    dishesSubtotal,
+    dishesAdvance,
+    amountPaid,
+    amountPending,
+    dishAdvancePercent,
+  } = useMemo(
+    () => calculatePaymentBreakdown(preOrderSubtotal, guestsCount),
+    [calculatePaymentBreakdown, preOrderSubtotal, guestsCount]
+  )
 
-  const setCardField = (field, value) => {
-    setCard((prev) => ({ ...prev, [field]: value }))
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }))
+  const handleCardFieldChange = (field, value) => {
+    setCardForm((prev) => ({ ...prev, [field]: value }))
+    if (validationError) setValidationError('')
   }
 
-  const validate = () => {
-    const next = {}
-    if (method === 'card') {
-      if (card.holder.trim().length < 3) next.holder = 'Ingresa el nombre del titular.'
-      if (onlyDigits(card.number).length !== 16) next.number = 'El número debe tener 16 dígitos.'
-      if (!isExpiryValid(card.expiry)) next.expiry = 'Fecha inválida o vencida (MM/AA).'
-      if (onlyDigits(card.cvv).length < 3) next.cvv = 'El CVV debe tener 3 dígitos.'
-    } else if (onlyDigits(yapeCode).length !== 6) {
-      next.yapeCode = 'Ingresa el código de aprobación de 6 dígitos.'
+  const validateAndSubmit = (e) => {
+    e.preventDefault()
+    setValidationError('')
+
+    if (!paymentMethod) {
+      setValidationError('Debes seleccionar un método de pago simulado antes de continuar.')
+      return
     }
-    setErrors(next)
-    return Object.keys(next).length === 0
-  }
 
-  const handleSubmit = (event) => {
-    event.preventDefault()
-    if (!validate()) return
+    let cardLast4 = ''
+    if (paymentMethod === 'tarjeta') {
+      const cardCheck = validateCardForm(cardForm)
+      if (!cardCheck.valid) {
+        setValidationError(cardCheck.error)
+        return
+      }
+      // Guardar exclusivamente los últimos 4 dígitos
+      cardLast4 = cardCheck.cardLast4
+    }
 
-    onConfirm({
-      method: method === 'card' ? 'Tarjeta' : 'Yape / Plin',
-      last4: method === 'card' ? onlyDigits(card.number).slice(-4) : null,
-      amount: total,
-      currency: 'PEN',
-      status: 'paid',
-      paidAt: new Date().toISOString(),
+    onConfirmPayment({
+      paymentMethod,
+      cardLast4,
+      amountPaid,
+      amountPending,
+      paymentStatus: 'pagado_simulado',
     })
   }
 
-  const fieldClass = (hasError) =>
-    `w-full px-4 py-3 bg-white border text-sm font-mono text-[#101010] placeholder:text-[#101010]/40 focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] ${
-      hasError ? 'border-[#6F1D1B]' : 'border-[#101010]/30'
-    }`
-
-  const FieldError = ({ id, text }) =>
-    text ? (
-      <p id={id} role="alert" className="mt-1 text-xs font-mono text-[#6F1D1B]">
-        {text}
-      </p>
-    ) : null
-
   return (
-    <form onSubmit={handleSubmit} noValidate className="font-golos text-[#101010]">
-      {errorMessage && (
+    <form onSubmit={validateAndSubmit} className="space-y-10 font-golos text-[#101010]">
+      {/* AVISO OBLIGATORIO DE PAGO SIMULADO */}
+      <div
+        role="note"
+        className="p-4 sm:p-5 bg-[#101010] text-[#F3F3F3] border-l-4 border-[#6F1D1B] flex items-center gap-3 text-xs sm:text-sm font-mono"
+      >
+        <ShieldAlert className="w-5 h-5 text-[#6F1D1B] shrink-0" aria-hidden="true" />
+        <strong className="font-semibold">
+          Pago simulado para prototipo, no se realiza ningún cobro real
+        </strong>
+      </div>
+
+      {/* Errores de validación o de servidor/aforo */}
+      {(validationError || errorMessage) && (
         <div
           role="alert"
-          className="mb-8 p-4 bg-[#6F1D1B]/10 border-l-4 border-[#6F1D1B] text-[#6F1D1B] text-xs font-mono flex items-center gap-3"
+          className="p-4 bg-[#6F1D1B]/10 border-l-4 border-[#6F1D1B] text-[#6F1D1B] text-xs font-mono flex items-center gap-3"
         >
-          <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-          <span>{errorMessage}</span>
+          <AlertCircle className="w-5 h-5 text-[#6F1D1B] shrink-0" aria-hidden="true" />
+          <span>{validationError || errorMessage}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-        <div className="lg:col-span-2 space-y-8">
-          <div>
-            <span className="text-xs uppercase font-mono tracking-[0.25em] text-[#6F1D1B] font-bold">
-              03 • Confirmación de Pago
-            </span>
-            <h2 className="font-serif-classic text-3xl uppercase mt-2">Garantiza tu mesa</h2>
-            <p className="text-sm text-[#101010]/75 mt-2 max-w-xl">
-              Para asegurar tu reserva pedimos una garantía de S/. {DEPOSIT_PER_GUEST} por comensal,
-              que se descuenta de tu cuenta final. Este es un pago simulado para el prototipo.
-            </p>
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        {/* COLUMNA IZQUIERDA: SELECCIÓN DE MÉTODO DE PAGO SIMULADO (7 COLS) */}
+        <div className="lg:col-span-7 space-y-8">
+          <fieldset className="border-0 p-0 m-0 space-y-4">
+            <div className="pb-3 border-b border-[#101010]/15">
+              <legend className="font-serif-classic text-2xl sm:text-3xl uppercase tracking-tight text-[#101010]">
+                Elige un Método Simulado
+              </legend>
+            </div>
 
-          <fieldset>
-            <legend className="text-xs uppercase font-mono tracking-[0.2em] text-[#101010]/70 mb-3">
-              Método de pago
-            </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                aria-pressed={method === 'card'}
-                onClick={() => setMethod('card')}
-                className={`flex items-center gap-3 p-4 border text-left text-sm focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 cursor-pointer ${
-                  method === 'card'
-                    ? 'bg-[#101010] text-[#F3F3F3] border-[#101010]'
-                    : 'bg-white border-[#101010]/30 hover:bg-[#EAEAEA]'
-                }`}
-              >
-                <CreditCard className="w-5 h-5" aria-hidden="true" />
-                <span>Tarjeta de crédito / débito</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={method === 'yape'}
-                onClick={() => setMethod('yape')}
-                className={`flex items-center gap-3 p-4 border text-left text-sm focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 cursor-pointer ${
-                  method === 'yape'
-                    ? 'bg-[#101010] text-[#F3F3F3] border-[#101010]'
-                    : 'bg-white border-[#101010]/30 hover:bg-[#EAEAEA]'
-                }`}
-              >
-                <Smartphone className="w-5 h-5" aria-hidden="true" />
-                <span>Yape / Plin</span>
-              </button>
+              {PAYMENT_METHODS.map((method) => {
+                const Icon = method.icon
+                const isSelected = paymentMethod === method.id
+                return (
+                  <button
+                    key={method.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectPaymentMethod(method.id)
+                      if (validationError) setValidationError('')
+                    }}
+                    aria-pressed={isSelected}
+                    className={`p-4 border text-left transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 flex items-start gap-3 ${
+                      isSelected
+                        ? 'bg-[#101010] text-[#F3F3F3] border-[#6F1D1B] ring-1 ring-[#6F1D1B]'
+                        : 'bg-white hover:bg-[#F3F3F3] text-[#101010] border-[#101010]/20'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-5 h-5 shrink-0 mt-0.5 ${
+                        isSelected ? 'text-[#F3F3F3]' : 'text-[#6F1D1B]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <span className="font-serif-classic text-lg uppercase block leading-tight">
+                        {method.label}
+                      </span>
+                      <span
+                        className={`text-[11px] font-mono block mt-0.5 ${
+                          isSelected ? 'text-[#919191]' : 'text-[#101010]/65'
+                        }`}
+                      >
+                        {method.subtitle}
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
             </div>
           </fieldset>
 
-          {method === 'card' ? (
-            <div className="space-y-5">
-              <div>
-                <label htmlFor="card-holder" className="block text-xs uppercase font-mono tracking-wider mb-2">
-                  Nombre del titular
-                </label>
-                <input
-                  id="card-holder"
-                  type="text"
-                  autoComplete="cc-name"
-                  value={card.holder}
-                  onChange={(e) => setCardField('holder', e.target.value)}
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.holder)}
-                  aria-describedby={errors.holder ? 'card-holder-error' : undefined}
-                  className={fieldClass(errors.holder)}
-                  placeholder="Como aparece en la tarjeta"
-                />
-                <FieldError id="card-holder-error" text={errors.holder} />
-              </div>
+          {/* PANEL DE DETALLE DEL MÉTODO ELEGIDO */}
+          {paymentMethod === 'tarjeta' && (
+            <CardPaymentForm cardForm={cardForm} onFieldChange={handleCardFieldChange} />
+          )}
 
-              <div>
-                <label htmlFor="card-number" className="block text-xs uppercase font-mono tracking-wider mb-2">
-                  Número de tarjeta
-                </label>
-                <input
-                  id="card-number"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="cc-number"
-                  value={card.number}
-                  onChange={(e) => setCardField('number', formatCardNumber(e.target.value))}
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.number)}
-                  aria-describedby={errors.number ? 'card-number-error' : undefined}
-                  className={fieldClass(errors.number)}
-                  placeholder="0000 0000 0000 0000"
-                />
-                <FieldError id="card-number-error" text={errors.number} />
-              </div>
+          {paymentMethod === 'yape' && (
+            <SimulatedQrPanel
+              method="Yape"
+              phoneNumber="999 000 000 (Ejemplo)"
+              amount={amountPaid}
+              qrLabel="QR simulado"
+            />
+          )}
 
-              <div className="grid grid-cols-2 gap-5">
-                <div>
-                  <label htmlFor="card-expiry" className="block text-xs uppercase font-mono tracking-wider mb-2">
-                    Vencimiento
-                  </label>
-                  <input
-                    id="card-expiry"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="cc-exp"
-                    value={card.expiry}
-                    onChange={(e) => setCardField('expiry', formatExpiry(e.target.value))}
-                    aria-required="true"
-                    aria-invalid={Boolean(errors.expiry)}
-                    aria-describedby={errors.expiry ? 'card-expiry-error' : undefined}
-                    className={fieldClass(errors.expiry)}
-                    placeholder="MM/AA"
-                  />
-                  <FieldError id="card-expiry-error" text={errors.expiry} />
-                </div>
-                <div>
-                  <label htmlFor="card-cvv" className="block text-xs uppercase font-mono tracking-wider mb-2">
-                    CVV
-                  </label>
-                  <input
-                    id="card-cvv"
-                    type="password"
-                    inputMode="numeric"
-                    autoComplete="cc-csc"
-                    maxLength={4}
-                    value={card.cvv}
-                    onChange={(e) => setCardField('cvv', onlyDigits(e.target.value))}
-                    aria-required="true"
-                    aria-invalid={Boolean(errors.cvv)}
-                    aria-describedby={errors.cvv ? 'card-cvv-error' : undefined}
-                    className={fieldClass(errors.cvv)}
-                    placeholder="123"
-                  />
-                  <FieldError id="card-cvv-error" text={errors.cvv} />
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-5">
-              <ol className="list-decimal list-inside text-sm text-[#101010]/80 space-y-1">
-                <li>Yapea o Plinea S/. {total} al número 999 888 777 (Ámbar Restaurante).</li>
-                <li>Ingresa aquí el código de aprobación de 6 dígitos que te muestra la app.</li>
-              </ol>
-              <div>
-                <label htmlFor="yape-code" className="block text-xs uppercase font-mono tracking-wider mb-2">
-                  Código de aprobación
-                </label>
-                <input
-                  id="yape-code"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={yapeCode}
-                  onChange={(e) => {
-                    setYapeCode(onlyDigits(e.target.value))
-                    if (errors.yapeCode) setErrors({})
-                  }}
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.yapeCode)}
-                  aria-describedby={errors.yapeCode ? 'yape-code-error' : undefined}
-                  className={fieldClass(errors.yapeCode)}
-                  placeholder="000000"
-                />
-                <FieldError id="yape-code-error" text={errors.yapeCode} />
+          {paymentMethod === 'plin' && (
+            <SimulatedQrPanel
+              method="Plin"
+              phoneNumber="999 111 111 (Ejemplo)"
+              amount={amountPaid}
+              qrLabel="QR simulado"
+            />
+          )}
+
+          {paymentMethod === 'transferencia' && (
+            <div className="bg-white border border-[#101010]/20 p-6 space-y-3 text-xs font-mono">
+              <span className="inline-block px-2 py-0.5 bg-[#6F1D1B] text-[#F3F3F3] text-[10px] uppercase tracking-wider font-bold">
+                Transferencia Simulada (Prototipo)
+              </span>
+              <div className="divide-y divide-[#101010]/10 pt-1">
+                <p className="py-2 flex justify-between gap-4">
+                  <span className="text-[#101010]/70">Banco (simulado):</span>
+                  <strong className="text-[#101010]">Banco Ejemplo Perú</strong>
+                </p>
+                <p className="py-2 flex justify-between gap-4">
+                  <span className="text-[#101010]/70">Cuenta Soles (simulada):</span>
+                  <strong className="text-[#101010]">000-0000000-0-00</strong>
+                </p>
+                <p className="py-2 flex justify-between gap-4">
+                  <span className="text-[#101010]/70">CCI (simulado):</span>
+                  <strong className="text-[#101010]">000-000-000000000000-00</strong>
+                </p>
+                <p className="py-2 flex justify-between gap-4">
+                  <span className="text-[#101010]/70">Titular (simulado):</span>
+                  <strong className="text-[#101010]">Ámbar Prototipo S.A.C.</strong>
+                </p>
               </div>
             </div>
           )}
-
-          <div className="pt-8 border-t border-[#101010]/20 flex flex-col-reverse sm:flex-row sm:justify-between gap-4">
-            <button
-              type="button"
-              onClick={onBack}
-              disabled={isSubmitting}
-              className="inline-flex items-center justify-center gap-3 px-6 py-4 border border-[#101010]/30 text-xs uppercase tracking-[0.2em] hover:bg-[#EAEAEA] focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 cursor-pointer disabled:opacity-40"
-            >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span>Volver a la ficha</span>
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center justify-center gap-3 px-8 py-4 bg-[#6F1D1B] hover:bg-[#8B2624] text-[#F3F3F3] text-xs uppercase tracking-[0.2em] font-medium focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              <span>{isSubmitting ? 'Procesando pago...' : `Pagar S/. ${total} y confirmar`}</span>
-            </button>
-          </div>
         </div>
 
-        <aside className="bg-[#101010] text-[#F3F3F3] p-6 space-y-4 h-fit" aria-label="Resumen del pago">
-          <span className="text-[11px] uppercase font-mono tracking-[0.2em] text-[#919191]">Resumen</span>
-          <dl className="space-y-3 text-sm font-mono">
-            <div className="flex justify-between">
-              <dt className="text-[#919191]">Fecha</dt>
-              <dd>{date}</dd>
+        {/* COLUMNA DERECHA: DESGLOSE COMPLETO DEL PAGO (5 COLS) */}
+        <aside className="lg:col-span-5 bg-[#101010] text-[#F3F3F3] p-6 sm:p-8 border border-[#F3F3F3]/15 space-y-6">
+          <div className="border-b border-[#F3F3F3]/15 pb-4">
+            <span className="text-[10px] font-mono uppercase tracking-[0.25em] text-[#919191] block mb-1">
+              Desglose de Cobro Simulado
+            </span>
+            <h3 className="font-serif-classic text-2xl uppercase tracking-tight text-[#F3F3F3]">
+              Resumen de Pago
+            </h3>
+          </div>
+
+          <div className="space-y-3 text-xs font-mono divide-y divide-[#F3F3F3]/10">
+            <div className="pt-2 flex justify-between items-center text-[#919191]">
+              <span>Subtotal de platos ({items.length} ítems):</span>
+              <strong className="text-[#F3F3F3]">S/ {dishesSubtotal}</strong>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-[#919191]">Turno</dt>
-              <dd>{time} hrs</dd>
+
+            <div className="pt-2 flex justify-between items-center text-[#919191]">
+              <span>Pago ahora ({dishAdvancePercent}% del total de platos):</span>
+              <strong className="text-[#F3F3F3]">S/ {dishesAdvance}</strong>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-[#919191]">Comensales</dt>
-              <dd>{guests}</dd>
+
+            <div className="pt-3 flex justify-between items-baseline">
+              <span className="uppercase tracking-wider text-[#F3F3F3] font-bold">
+                Total a pagar ahora:
+              </span>
+              <strong className="text-2xl text-[#F3F3F3]">S/ {amountPaid}</strong>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-[#919191]">Garantía por persona</dt>
-              <dd>S/. {DEPOSIT_PER_GUEST}</dd>
+
+            <div className="pt-3 flex justify-between items-center text-[#919191]">
+              <span>Saldo pendiente en el local ({100 - dishAdvancePercent}% del total de platos):</span>
+              <strong className="text-[#F3F3F3]">S/ {amountPending}</strong>
             </div>
-            <div className="flex justify-between pt-3 border-t border-[#F3F3F3]/20 text-base font-bold">
-              <dt>Total</dt>
-              <dd>S/. {total}</dd>
-            </div>
-          </dl>
-          <p className="flex items-start gap-2 text-[11px] font-mono text-[#919191]">
-            <ShieldCheck className="w-4 h-4 shrink-0 text-[#F3F3F3]" aria-hidden="true" />
-            <span>Prototipo académico: no se procesa ningún cobro real ni se guardan datos de tarjeta.</span>
-          </p>
+          </div>
         </aside>
+      </div>
+
+      {/* NAVEGACIÓN Y CONFIRMACIÓN */}
+      <div className="pt-6 border-t border-[#101010]/15 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <button
+          type="button"
+          onClick={onBack}
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 border border-[#101010]/30 hover:border-[#101010] text-[#101010] text-xs uppercase tracking-[0.2em] font-medium transition-colors hover:bg-black/5 focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Volver a Datos del Titular</span>
+        </button>
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 bg-[#6F1D1B] hover:bg-[#8B2624] text-[#F3F3F3] text-xs uppercase tracking-[0.2em] font-medium transition-all shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 cursor-pointer disabled:opacity-50"
+        >
+          <span>{isSubmitting ? 'Procesando Reserva...' : 'Confirmar Pago Simulado y Reservar'}</span>
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </button>
       </div>
     </form>
   )

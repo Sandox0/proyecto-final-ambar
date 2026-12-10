@@ -1,5 +1,15 @@
+# Dependencias y build
 node_modules
 dist
+dist-ssr
+coverage
+*.local
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Sistema y editores
 .DS_Store
-.agents
-*.zip
+*.log

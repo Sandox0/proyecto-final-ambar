@@ -1,41 +1,57 @@
 import React, { useState, useEffect } from 'react'
-import { Link, NavLink, Outlet, useNavigate, useLocation, Navigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
   Calendar,
   ClipboardList,
-  LogOut,
+  ArrowLeft,
   ExternalLink,
   Menu,
   X,
   CircleDot,
   User,
+  KeyRound,
+  LogOut,
+  UtensilsCrossed,
+  Grid,
+  SlidersHorizontal,
+  History,
+  BarChart3,
 } from 'lucide-react'
-import { useReservationContext } from '../../context/ReservationContext'
+import { useCombinedReservations } from '../../hooks/useCombinedReservations'
+import { useAdminAuth } from '../../context/AdminAuthContext'
 
-// menú lateral del admin
+/**
+ * AdminLayout (Estilo Editorial Étage):
+ * - Sidebar y encabezado móvil en bloque oscuro monolítico (#101010).
+ * - Área principal en blanco hueso (#F3F3F3) con texto negro (#101010).
+ */
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { stats, isLoading } = useReservationContext()
+  const { adminEmail, logout } = useAdminAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const { stats, isLoading } = useCombinedReservations(location.pathname)
 
-  // revisa si hay sesión
-  const hasSession =
-    typeof window !== 'undefined' &&
-    sessionStorage.getItem('ambar_admin_session') === 'authenticated'
-
+  // Efecto secundario de UI: Título del documento
   useEffect(() => {
     const adminTitles = {
       '/admin/dashboard': 'Ámbar | Panel de Control (Dashboard)',
       '/admin/calendario': 'Ámbar | Calendario de Ocupación',
       '/admin/reservas': 'Ámbar | Gestor de Reservas',
+      '/admin/reportes': 'Ámbar | Reportes',
+      '/admin/carta': 'Ámbar | Gestión de Carta',
+      '/admin/mesas': 'Ámbar | Gestión de Mesas',
+      '/admin/ajustes': 'Ámbar | Ajustes del Restaurante',
+      '/admin/configuracion': 'Ámbar | Cambiar Contraseña',
+      '/admin/historial': 'Ámbar | Historial de Cambios',
     }
     document.title = adminTitles[location.pathname] || 'Ámbar | Panel de Control'
   }, [location.pathname])
 
-  if (!hasSession) {
-    return <Navigate to="/admin/login" replace />
+  const handleLogout = () => {
+    logout()
+    navigate('/admin/login', { replace: true })
   }
 
   const navItems = [
@@ -57,16 +73,47 @@ export default function AdminLayout() {
       icon: ClipboardList,
       badge: stats.pending > 0 ? `${stats.pending} pend.` : null,
     },
+    {
+      name: 'Reportes',
+      to: '/admin/reportes',
+      icon: BarChart3,
+      badge: null,
+    },
+    {
+      name: 'Gestión de Carta',
+      to: '/admin/carta',
+      icon: UtensilsCrossed,
+      badge: null,
+    },
+    {
+      name: 'Gestión de Mesas',
+      to: '/admin/mesas',
+      icon: Grid,
+      badge: null,
+    },
+    {
+      name: 'Ajustes del Restaurante',
+      to: '/admin/ajustes',
+      icon: SlidersHorizontal,
+      badge: null,
+    },
+    {
+      name: 'Historial de Cambios',
+      to: '/admin/historial',
+      icon: History,
+      badge: null,
+    },
+    {
+      name: 'Cambiar Contraseña',
+      to: '/admin/configuracion',
+      icon: KeyRound,
+      badge: null,
+    },
   ]
-
-  const handleLogout = () => {
-    sessionStorage.removeItem('ambar_admin_session')
-    navigate('/admin/login', { replace: true })
-  }
 
   return (
     <div className="min-h-screen bg-[#F3F3F3] text-[#101010] font-golos flex flex-col md:flex-row selection:bg-[#6F1D1B] selection:text-[#F3F3F3]">
-      {/* encabezado del celular */}
+      {/* Encabezado Móvil (Bloque Oscuro) */}
       <header className="md:hidden bg-[#101010] text-[#F3F3F3] border-b border-[#F3F3F3]/15 px-6 py-4 flex items-center justify-between z-30">
         <div className="flex items-center gap-3">
           <span className="w-2 h-2 rounded-full bg-[#6F1D1B]" aria-hidden="true" />
@@ -83,13 +130,14 @@ export default function AdminLayout() {
         </button>
       </header>
 
-      {/* menú lateral */}
+      {/* Sidebar Fijo en Bloque Oscuro Monolítico (#101010) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#101010] text-[#F3F3F3] border-r border-[#F3F3F3]/15 flex flex-col justify-between transition-transform duration-300 md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-72 bg-[#101010] text-[#F3F3F3] border-r border-[#F3F3F3]/15 flex flex-col justify-between transition-transform duration-300 md:static md:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div>
+          {/* Logo y Encabezado del Sidebar */}
           <div className="p-6 border-b border-[#F3F3F3]/15">
             <Link to="/admin/dashboard" className="flex items-center gap-3">
               <div className="w-9 h-9 border border-[#6F1D1B] bg-[#6F1D1B]/20 flex items-center justify-center text-[#F3F3F3]">
@@ -106,6 +154,7 @@ export default function AdminLayout() {
             </Link>
           </div>
 
+          {/* Estado de sincronización en tiempo real */}
           <div className="px-6 py-3.5 border-b border-[#F3F3F3]/10 bg-white/5 flex items-center justify-between text-xs font-mono">
             <span className="text-[#919191] flex items-center gap-2 text-[11px]">
               <CircleDot className="w-3 h-3 text-emerald-400 animate-pulse" />
@@ -116,6 +165,7 @@ export default function AdminLayout() {
             </span>
           </div>
 
+          {/* Menú de Navegación del Administrador */}
           <nav className="p-4 space-y-1.5 font-mono text-xs">
             {navItems.map((item) => {
               const Icon = item.icon
@@ -125,19 +175,19 @@ export default function AdminLayout() {
                   to={item.to}
                   onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center justify-between px-4 py-3 uppercase tracking-wider transition-colors duration-150 border focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] ${
+                    `flex items-center justify-between gap-2 px-4 py-3 uppercase tracking-wider transition-colors duration-150 border focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] ${
                       isActive
                         ? 'bg-[#6F1D1B] text-[#F3F3F3] border-[#6F1D1B] font-semibold'
                         : 'text-[#919191] hover:text-[#F3F3F3] hover:bg-white/5 border-transparent'
                     }`
                   }
                 >
-                  <div className="flex items-center gap-3">
-                    <Icon className="w-4 h-4" />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" />
                     <span>{item.name}</span>
                   </div>
                   {item.badge && (
-                    <span className="px-2 py-0.5 text-[10px] font-bold bg-[#101010] text-[#F3F3F3] border border-[#F3F3F3]/30">
+                    <span className="px-2 py-0.5 text-[10px] font-bold bg-[#101010] text-[#F3F3F3] border border-[#F3F3F3]/30 whitespace-nowrap shrink-0">
                       {item.badge}
                     </span>
                   )}
@@ -147,14 +197,16 @@ export default function AdminLayout() {
           </nav>
         </div>
 
+        {/* Acciones al pie del Sidebar */}
         <div className="p-4 border-t border-[#F3F3F3]/15 space-y-2">
+          {/* Perfil del Operador */}
           <div className="p-3 bg-white/5 border border-[#F3F3F3]/10 flex items-center gap-3 mb-2">
             <div className="w-7 h-7 border border-[#F3F3F3]/20 flex items-center justify-center text-[#F3F3F3]">
               <User className="w-3.5 h-3.5 text-[#F3F3F3]" />
             </div>
             <div className="overflow-hidden">
               <p className="text-xs font-mono font-medium text-[#F3F3F3] truncate">Maitre General</p>
-              <p className="text-[10px] font-mono text-[#919191] truncate">maitre@ambar.pe</p>
+              <p className="text-[10px] font-mono text-[#919191] truncate">{adminEmail}</p>
             </div>
           </div>
 
@@ -171,17 +223,26 @@ export default function AdminLayout() {
             <span className="text-[10px] text-[#919191]">↗</span>
           </Link>
 
-          <button
-            onClick={handleLogout}
-            type="button"
-            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-mono uppercase tracking-wider text-rose-300 hover:text-white hover:bg-rose-950/40 border border-transparent hover:border-rose-900/40 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6F1D1B]"
+          <Link
+            to="/"
+            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-mono uppercase tracking-wider text-[#919191] hover:text-[#F3F3F3] hover:bg-white/5 border border-transparent hover:border-[#F3F3F3]/20 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6F1D1B]"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#F3F3F3]" />
+            <span>Volver a Inicio</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-mono uppercase tracking-wider text-[#F3F3F3] bg-[#6F1D1B]/30 hover:bg-[#6F1D1B] border border-[#6F1D1B] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6F1D1B]"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Cerrar Sesión</span>
           </button>
         </div>
       </aside>
 
+      {/* Backdrop Mobile */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
@@ -189,6 +250,7 @@ export default function AdminLayout() {
         />
       )}
 
+      {/* Contenido Principal con fondo blanco hueso (#F3F3F3) */}
       <main className="flex-1 bg-[#F3F3F3] text-[#101010] p-6 sm:p-10 lg:p-12 overflow-y-auto">
         <div className="max-w-7xl mx-auto">
           <Outlet />

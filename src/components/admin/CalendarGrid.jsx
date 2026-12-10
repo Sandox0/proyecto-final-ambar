@@ -1,51 +1,89 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 
-// calendario del mes (más reservas = más oscuro)
+/**
+ * CalendarGrid (Estilo Editorial Étage):
+ * - Cuadrícula interactiva de ocupación mensual con bordes finos y estética sobria.
+ * - Gradientes de opacidad del color de acento burdeos #6F1D1B según la densidad de reservas activas.
+ * - Tipografía: Old Standard TT en días, Golos Text en descripciones, monospace en métricas.
+ */
 export default function CalendarGrid({
   currentYear,
-  currentMonth, // 0 = enero
+  currentMonth, // 0 = Enero, 11 = Diciembre
   reservations = [],
   selectedDate,
   onSelectDate,
 }) {
   const weekDays = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM']
 
-  // cuántos días tiene el mes y en qué día empieza
-  const firstDay = new Date(currentYear, currentMonth, 1)
-  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate()
+  // Calcular la cuadrícula de días para el mes dado
+  const { daysInMonth, startDayOffset } = useMemo(() => {
+    const firstDay = new Date(currentYear, currentMonth, 1)
+    const lastDay = new Date(currentYear, currentMonth + 1, 0)
 
-  // getDay() empieza en domingo y acá empieza en lunes
-  let startDayOffset = firstDay.getDay() - 1
-  if (startDayOffset === -1) startDayOffset = 6
+    // Ajustar para que Lunes sea 0 y Domingo 6
+    let dayOfWeek = firstDay.getDay() - 1
+    if (dayOfWeek === -1) dayOfWeek = 6
 
-  const calendarCells = []
+    return {
+      daysInMonth: lastDay.getDate(),
+      startDayOffset: dayOfWeek,
+    }
+  }, [currentYear, currentMonth])
 
-  for (let i = 0; i < startDayOffset; i++) {
-    calendarCells.push({ isEmpty: true, key: `empty-${i}` })
-  }
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    const month = String(currentMonth + 1).padStart(2, '0')
-    const dayText = String(day).padStart(2, '0')
-    const dateString = `${currentYear}-${month}-${dayText}`
-
-    const dayReservations = reservations.filter((r) => r.date === dateString)
-    const active = dayReservations.filter((r) => r.status !== 'cancelled')
-
-    calendarCells.push({
-      isEmpty: false,
-      key: dateString,
-      dayNumber: day,
-      dateString,
-      reservations: dayReservations,
-      count: active.length,
-      confirmedCount: dayReservations.filter((r) => r.status === 'confirmed').length,
-      pendingCount: dayReservations.filter((r) => r.status === 'pending').length,
-      // con 5 reservas el color es el máximo
-      density: Math.min(1, active.length / 5),
+  // Mapear reservas por fecha YYYY-MM-DD
+  const reservationsByDate = useMemo(() => {
+    const map = {}
+    reservations.forEach((res) => {
+      if (!map[res.date]) {
+        map[res.date] = []
+      }
+      map[res.date].push(res)
     })
-  }
+    return map
+  }, [reservations])
 
+  // Generar arreglo de celdas
+  const calendarCells = useMemo(() => {
+    const cells = []
+
+    // Celdas vacías al inicio
+    for (let i = 0; i < startDayOffset; i++) {
+      cells.push({ isEmpty: true, key: `empty-${i}` })
+    }
+
+    // Celdas de días del mes
+    for (let day = 1; day <= daysInMonth; day++) {
+      const formattedMonth = String(currentMonth + 1).padStart(2, '0')
+      const formattedDay = String(day).padStart(2, '0')
+      const dateString = `${currentYear}-${formattedMonth}-${formattedDay}`
+
+      const dayReservations = reservationsByDate[dateString] || []
+      // Excluir reservas canceladas del conteo y de la densidad
+      const activeReservations = dayReservations.filter((r) => r.status !== 'cancelled')
+      const count = activeReservations.length
+      const confirmedCount = dayReservations.filter((r) => r.status === 'confirmed').length
+      const pendingCount = dayReservations.filter((r) => r.status === 'pending').length
+
+      // Cálculo de densidad de ocupación: min(1, activas / 5) (escala completa a partir de 5 reservas activas)
+      const density = Math.min(1, count / 5)
+
+      cells.push({
+        isEmpty: false,
+        key: dateString,
+        dayNumber: day,
+        dateString,
+        reservations: dayReservations,
+        count,
+        confirmedCount,
+        pendingCount,
+        density,
+      })
+    }
+
+    return cells
+  }, [currentYear, currentMonth, daysInMonth, startDayOffset, reservationsByDate])
+
+  // Obtener estilo de opacidad del color Burdeos Accent (#6F1D1B)
   const getDensityStyle = (density, isSelected) => {
     if (isSelected) {
       return {
@@ -63,6 +101,7 @@ export default function CalendarGrid({
       }
     }
 
+    // Variaciones de opacidad del color Burdeos (#6F1D1B)
     const opacity = 0.12 + density * 0.78
     const isDark = opacity > 0.55
 
@@ -75,6 +114,7 @@ export default function CalendarGrid({
 
   return (
     <div className="bg-white border border-[#101010]/20 p-6 sm:p-7">
+      {/* Cabecera de Días de la Semana */}
       <div className="grid grid-cols-7 gap-2 mb-3 text-center border-b border-[#101010]/15 pb-2">
         {weekDays.map((wd) => (
           <div
@@ -86,7 +126,7 @@ export default function CalendarGrid({
         ))}
       </div>
 
-      {/* días del mes */}
+      {/* Grilla de Celdas de Días */}
       <div className="grid grid-cols-7 gap-2">
         {calendarCells.map((cell) => {
           if (cell.isEmpty) {
@@ -105,7 +145,7 @@ export default function CalendarGrid({
             <button
               key={cell.key}
               type="button"
-              onClick={() => onSelectDate(cell.dateString, cell.reservations)}
+              onClick={() => onSelectDate(cell.dateString)}
               style={style}
               className={`h-20 sm:h-24 p-2 sm:p-2.5 flex flex-col justify-between text-left transition-all duration-150 cursor-pointer border relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 ${
                 isSelected
@@ -137,6 +177,7 @@ export default function CalendarGrid({
                 )}
               </div>
 
+              {/* Indicadores de ocupación por estado */}
               {cell.count > 0 ? (
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
@@ -171,6 +212,7 @@ export default function CalendarGrid({
         })}
       </div>
 
+      {/* Leyenda de Densidad con Opacidades */}
       <div className="mt-6 pt-4 border-t border-[#101010]/15 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-[#101010]/80">
         <div className="flex items-center gap-2">
           <span className="uppercase text-[11px] font-bold">Densidad:</span>

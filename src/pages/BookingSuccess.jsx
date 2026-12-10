@@ -12,21 +12,32 @@ import {
   Sparkles,
   Phone,
 } from 'lucide-react'
+import { useRestaurantSettings } from '../hooks/useRestaurantSettings'
+import { calculatePreOrderSubtotal } from '../utils/pricing'
 
-// voucher de la reserva
+/**
+ * BookingSuccess: Pantalla de confirmación y voucher digital de Ámbar.
+ * - Validación estricta: Si no existe una reserva real confirmada en el estado de navegación
+ *   (location.state.reservation), no inventa datos de respaldo (sin res-999 ni 'Invitado Distinguido')
+ *   y redirige inmediatamente a /reservar con useEffect y Navigate.
+ * - Voucher real con función nativa de impresión (window.print).
+ */
 export default function BookingSuccess() {
+  const { settings } = useRestaurantSettings()
   const location = useLocation()
   const navigate = useNavigate()
 
+  // Extraer exclusivamente la reserva real pasada desde el wizard
   const reservation = location.state?.reservation
 
-  // si entran sin reservar, vuelve a /reservar
+  // Redirección reactiva si se pierde el estado o se accede directamente por URL
   useEffect(() => {
     if (!reservation) {
       navigate('/reservar', { replace: true })
     }
   }, [reservation, navigate])
 
+  // Evitar renderizado de datos falsos si no hay reserva real
   if (!reservation) {
     return <Navigate to="/reservar" replace />
   }
@@ -35,26 +46,35 @@ export default function BookingSuccess() {
     window.print()
   }
 
+  const isConfirmed = reservation.status === 'confirmed'
+
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto font-golos text-[#101010]">
+      {/* Encabezado de Agradecimiento */}
       <div className="text-center mb-10 space-y-3">
         <div className="w-16 h-16 mx-auto bg-[#6F1D1B]/15 border border-[#6F1D1B] text-[#6F1D1B] flex items-center justify-center shadow-xs">
           <CheckCircle2 className="w-8 h-8 text-[#6F1D1B]" aria-hidden="true" />
         </div>
 
         <span className="text-xs uppercase font-mono tracking-[0.25em] text-[#6F1D1B] font-bold block">
-          Reserva Confirmada
+          {isConfirmed ? 'Reserva Confirmada' : 'Pendiente de confirmación'}
         </span>
         <h1 className="font-serif-classic text-4xl sm:text-5xl uppercase tracking-tight text-[#101010]">
           Te Esperamos en Ámbar
         </h1>
+        <p className="text-xs sm:text-sm text-[#101010]/75 font-golos max-w-md mx-auto">
+          {isConfirmed
+            ? 'Tu reserva se encuentra confirmada en nuestro salón.'
+            : 'Hemos recibido tu solicitud y el pago simulado. El restaurante confirmará tu reserva a la brevedad.'}
+        </p>
         <p className="text-sm sm:text-base text-[#101010]/75 font-serif-classic italic max-w-md mx-auto">
           "Un recorrido sensorial a través de la geografía, fermentos y cocina viva del Perú."
         </p>
       </div>
 
-      {/* voucher */}
+      {/* Voucher Digital Oficial */}
       <div className="bg-white border border-[#101010]/20 shadow-xl overflow-hidden print:shadow-none print:border-[#101010]">
+        {/* Cabecera del Voucher */}
         <div className="bg-[#101010] text-[#F3F3F3] p-6 sm:p-8 flex items-center justify-between border-b border-[#F3F3F3]/15">
           <div>
             <div className="flex items-center gap-2">
@@ -77,7 +97,9 @@ export default function BookingSuccess() {
           </div>
         </div>
 
+        {/* Cuerpo del Voucher */}
         <div className="p-6 sm:p-8 space-y-6">
+          {/* Fila Principal: Titular y Mesa Asignada */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pb-6 border-b border-[#101010]/10">
             <div>
               <span className="text-[11px] uppercase tracking-[0.15em] text-[#101010]/60 font-mono block">
@@ -102,17 +124,18 @@ export default function BookingSuccess() {
 
             <div>
               <span className="text-[11px] uppercase tracking-[0.15em] text-[#101010]/60 font-mono block">
-                Experiencia Seleccionada
+                Mesa &amp; Zona Asignada
               </span>
-              <p className="text-lg font-serif-classic font-medium text-[#6F1D1B] mt-1">
-                {reservation.experience || 'Menú Degustación Raíces'}
+              <p className="text-lg font-serif-classic font-bold text-[#6F1D1B] mt-1">
+                {reservation.tableName || reservation.tableId || 'Por asignar'}
               </p>
               <span className="text-xs font-mono text-[#101010]/75 mt-1 block">
-                Zona Asignada: {reservation.tableLocation || 'Salón Principal'}
+                {reservation.zone || reservation.tableLocation || 'Salón Principal (Luz Cenital)'}
               </span>
             </div>
           </div>
 
+          {/* Fila Secundaria: Fecha, Hora y Comensales */}
           <div className="grid grid-cols-3 gap-3 p-4 bg-[#F3F3F3] border border-[#101010]/15 text-center">
             <div>
               <Calendar className="w-4 h-4 mx-auto text-[#6F1D1B] mb-1" aria-hidden="true" />
@@ -131,17 +154,70 @@ export default function BookingSuccess() {
             </div>
           </div>
 
-          {/* garantía pagada */}
-          {reservation.payment && (
-            <div className="flex items-center justify-between p-4 bg-[#F3F3F3] border border-[#101010]/15 text-xs font-mono">
-              <span className="uppercase tracking-wider text-[#101010]/60">Garantía pagada</span>
-              <span className="font-bold text-[#101010]">
-                S/. {reservation.payment.amount} • {reservation.payment.method}
-                {reservation.payment.last4 ? ` ****${reservation.payment.last4}` : ''}
+          {/* Pre-pedido de Carta */}
+          <div className="p-4 bg-[#F3F3F3] border border-[#101010]/15 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#101010]/10 pb-2">
+              <span className="text-[11px] uppercase tracking-[0.15em] text-[#101010]/70 font-mono font-bold">
+                Pre-pedido de Carta
+              </span>
+              <span className="text-sm font-mono font-bold text-[#6F1D1B]">
+                Subtotal: S/ {reservation.preOrderSubtotal ?? calculatePreOrderSubtotal(reservation.items)}
               </span>
             </div>
-          )}
 
+            {!reservation.items || reservation.items.length === 0 ? (
+              <p className="text-xs font-mono text-[#101010]/70">Sin pre-pedido</p>
+            ) : (
+              <ul className="space-y-1.5 text-xs font-mono text-[#101010]">
+                {reservation.items.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-4">
+                    <span>
+                      {item.quantity} × {item.name}
+                    </span>
+                    <span className="font-bold whitespace-nowrap">S/ {item.subtotal}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Resumen de Pago Simulado */}
+          <div className="p-4 bg-white border border-[#101010]/20 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#101010]/10">
+              <span className="text-[11px] uppercase tracking-[0.15em] text-[#101010]/70 font-mono font-bold">
+                Resumen de Pago Simulado
+              </span>
+              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 bg-[#6F1D1B] text-[#F3F3F3] font-bold">
+                {reservation.paymentStatus === 'pagado_simulado' ? 'Pagado simulado' : 'Registrado'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+              <div className="p-2.5 bg-[#F3F3F3] border border-[#101010]/10">
+                <span className="text-[10px] uppercase text-[#101010]/60 block">Método</span>
+                <strong className="text-[#101010] uppercase">
+                  {reservation.paymentMethod || 'Simulado'}
+                  {reservation.paymentMethod === 'tarjeta' && reservation.cardLast4
+                    ? ` (•••• ${reservation.cardLast4})`
+                    : ''}
+                </strong>
+              </div>
+              <div className="p-2.5 bg-[#F3F3F3] border border-[#101010]/10">
+                <span className="text-[10px] uppercase text-[#101010]/60 block">Pagado ahora</span>
+                <strong className="text-[#6F1D1B]">S/ {reservation.amountPaid ?? 0}</strong>
+              </div>
+              <div className="p-2.5 bg-[#F3F3F3] border border-[#101010]/10">
+                <span className="text-[10px] uppercase text-[#101010]/60 block">Pendiente en local</span>
+                <strong className="text-[#101010]">S/ {reservation.amountPending ?? 0}</strong>
+              </div>
+            </div>
+
+            <p className="text-[11px] font-mono text-[#101010]/75">
+              50% del total de platos • Pago simulado para prototipo, no se realiza ningún cobro real
+            </p>
+          </div>
+
+          {/* Notas especiales si existen */}
           {reservation.notes && (
             <div className="p-4 bg-[#F3F3F3] border-l-2 border-[#6F1D1B] text-xs space-y-1">
               <span className="font-mono text-[10px] uppercase tracking-wider text-[#101010]/60 block">
@@ -153,23 +229,25 @@ export default function BookingSuccess() {
             </div>
           )}
 
+          {/* Recomendaciones de la Casa */}
           <div className="pt-2 text-xs font-mono text-[#101010]/70 space-y-2 border-t border-[#101010]/10">
             <p className="flex items-center gap-2">
               <MapPin className="w-3.5 h-3.5 text-[#6F1D1B] shrink-0" aria-hidden="true" />
               <span>
-                <strong>Ubicación:</strong> Av. San Martín 380, Barranco, Lima — Valet parking disponible.
+                <strong>Ubicación:</strong> {settings.address} — Valet parking disponible.
               </span>
             </p>
             <p className="flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-[#6F1D1B] shrink-0" aria-hidden="true" />
               <span>
-                Sugerimos llegar 10 minutos antes para comenzar el maridaje sin interrupciones.
+                Sugerimos llegar 10 minutos antes para comenzar el servicio sin interrupciones.
               </span>
             </p>
           </div>
         </div>
       </div>
 
+      {/* Acciones al pie */}
       <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 print:hidden">
         <button
           type="button"

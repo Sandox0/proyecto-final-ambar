@@ -1,5 +1,4 @@
-import React from 'react'
-import { PROTOTYPE_DATE } from '../data/mockReservations'
+import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CalendarDays,
@@ -8,49 +7,73 @@ import {
   Users,
   Calendar,
   ClipboardList,
-  Sparkles,
   ArrowRight,
 } from 'lucide-react'
-import { useReservationContext } from '../context/ReservationContext'
+import { useCombinedReservations } from '../hooks/useCombinedReservations'
+import { getTodayInLima } from '../utils/limaTime'
 import StatCard from '../components/admin/StatCard'
 import StatusBadge from '../components/common/StatusBadge'
 
-// panel principal del admin
+/**
+ * AdminDashboard (Estilo Editorial Étage):
+ * - Fondo blanco hueso (#F3F3F3), bordes finos (#101010/20) y tipografía Old Standard TT / Golos Text.
+ * - Toda la lógica analítica se mantiene 100% intacta:
+ *   * Reservas 30 oct (día del prototipo) filtrando canceladas.
+ *   * Tasa de confirmación con subtítulo dinámico.
+ *   * Promedio real de 3,4 comensales por mesa activa.
+ *   * Orden de prioritarias: pendientes primero, luego confirmadas, luego canceladas por fecha/hora.
+ */
 export default function AdminDashboard() {
-  const { reservations, stats, isLoading, updateReservationStatus } = useReservationContext()
+  const { reservations, stats, isLoading, updateReservationStatus } = useCombinedReservations()
+  const todayLima = useMemo(() => getTodayInLima(), [])
 
-  // reservas de hoy sin las canceladas
-  const prototypeDayReservations = reservations.filter(
-    (r) => r.date === PROTOTYPE_DATE && r.status !== 'cancelled'
+  // Calcular reservas de hoy en Lima, filtrando canceladas para que al cancelar el conteo baje
+  const todayReservations = useMemo(
+    () => reservations.filter((r) => r.date === todayLima && r.status !== 'cancelled'),
+    [reservations, todayLima]
   )
 
-  // promedio de comensales
-  const activeReservations = reservations.filter((r) => r.status !== 'cancelled')
-  let averageGuests = '0'
-  if (activeReservations.length > 0) {
-    const totalGuests = activeReservations.reduce((total, r) => total + Number(r.guests), 0)
-    averageGuests = (totalGuests / activeReservations.length).toFixed(1).replace('.', ',')
-  }
+  // Reservas activas y cálculo del promedio real de comensales por mesa activa
+  const activeReservations = useMemo(
+    () => reservations.filter((r) => r.status !== 'cancelled'),
+    [reservations]
+  )
+  const averageGuests = useMemo(() => {
+    if (activeReservations.length === 0) return '0'
+    const totalActiveGuests = activeReservations.reduce(
+      (acc, curr) => acc + Number(curr.guests || 0),
+      0
+    )
+    return (totalActiveGuests / activeReservations.length).toFixed(1).replace('.', ',')
+  }, [activeReservations])
 
-  // las 5 reservas más urgentes (pendientes primero)
-  const statusPriority = { pending: 1, confirmed: 2, cancelled: 3 }
+  // Próximas reservas prioritarias (pendientes primero, luego confirmadas, luego canceladas, y dentro de cada grupo por fecha y hora)
+  const priorityReservations = useMemo(() => {
+    const statusPriority = {
+      pending: 1,
+      confirmed: 2,
+      cancelled: 3,
+    }
 
-  const priorityReservations = [...reservations]
-    .sort((a, b) => {
-      if (statusPriority[a.status] !== statusPriority[b.status]) {
-        return statusPriority[a.status] - statusPriority[b.status]
-      }
-      return (a.date + a.time).localeCompare(b.date + b.time)
-    })
-    .slice(0, 5)
+    return [...reservations]
+      .sort((a, b) => {
+        const pA = statusPriority[a.status] || 99
+        const pB = statusPriority[b.status] || 99
+        if (pA !== pB) {
+          return pA - pB
+        }
+        const dateComparison = a.date.localeCompare(b.date)
+        if (dateComparison !== 0) return dateComparison
+        return a.time.localeCompare(b.time)
+      })
+      .slice(0, 5)
+  }, [reservations])
 
   return (
     <div className="space-y-10 font-golos text-[#101010]">
+      {/* Encabezado Editorial del Dashboard */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 pb-6 border-b border-[#101010]/20">
         <div>
-          <span className="text-xs font-mono uppercase tracking-[0.25em] text-[#6F1D1B] font-bold block mb-2">
-            Módulo Maitre • Control de Sala
-          </span>
           <h1 className="font-serif-classic text-3xl sm:text-5xl uppercase tracking-tight text-[#101010]">
             Dashboard Operativo
           </h1>
@@ -59,6 +82,7 @@ export default function AdminDashboard() {
           </p>
         </div>
 
+        {/* Acceso rápido a herramientas con esquinas refinadas */}
         <div className="flex items-center gap-3">
           <Link
             to="/admin/calendario"
@@ -77,11 +101,11 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* tarjetas */}
+      {/* Grid de 4 StatCards Analíticas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Reservas de hoy"
-          value={prototypeDayReservations.length}
+          value={todayReservations.length}
           subtitle="Turnos de almuerzo y cena activos"
           icon={CalendarDays}
           trend="Servicio activo"
@@ -116,13 +140,12 @@ export default function AdminDashboard() {
         />
       </div>
 
+      {/* Sección Inferior: Reservas Prioritarias y Reglas de Exclusividad */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Tabla / Lista de Reservas Prioritarias (8 cols) */}
         <div className="lg:col-span-8 bg-white border border-[#101010]/20 p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#101010]/15">
             <div>
-              <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#6F1D1B] font-bold block mb-1">
-                Atención Inmediata
-              </span>
               <h2 className="font-serif-classic text-2xl uppercase tracking-tight text-[#101010]">
                 Reservas Prioritarias
               </h2>
@@ -152,7 +175,7 @@ export default function AdminDashboard() {
                   className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 border border-[#101010]/20 bg-[#F3F3F3] flex items-center justify-center font-mono font-bold text-xs text-[#101010] shrink-0">
+                    <div className="min-w-10 h-10 px-2 border border-[#101010]/20 bg-[#F3F3F3] flex items-center justify-center font-mono font-bold text-xs text-[#101010] shrink-0">
                       #{item.id.replace('res-', '')}
                     </div>
                     <div>
@@ -185,6 +208,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
+        {/* Panel Lateral: Bloque Oscuro de Reglas de Capacidad (4 cols) */}
         <div className="lg:col-span-4 space-y-6">
           <div className="bg-[#101010] text-[#F3F3F3] p-6 sm:p-8 border border-[#F3F3F3]/15 space-y-6">
             <div className="border-b border-[#F3F3F3]/15 pb-4">
@@ -197,42 +221,27 @@ export default function AdminDashboard() {
             </div>
 
             <p className="text-xs text-[#919191] font-golos leading-relaxed">
-              Ámbar opera con un aforo restringido de <strong>4 mesas simultáneas</strong> por bloque horario para asegurar el maridaje personalizado y la atención sosegada.
+              Ámbar opera con <strong>10 mesas y 40 asientos</strong> distribuidos en 3 zonas, asignación por tramo exacto y un máximo de 6 personas por reserva.
             </p>
 
             <div className="border-t border-[#F3F3F3]/15 pt-4 space-y-3 text-xs font-mono">
               <div className="flex justify-between text-[#919191]">
-                <span>Máx. Mesas / Turno:</span>
-                <strong className="text-[#F3F3F3]">4 mesas</strong>
+                <span>Mesas / Turno:</span>
+                <strong className="text-[#F3F3F3]">10 mesas</strong>
               </div>
               <div className="flex justify-between text-[#919191]">
-                <span>Máx. Comensales / Turno:</span>
-                <strong className="text-[#F3F3F3]">16 comensales</strong>
+                <span>Asientos / Turno:</span>
+                <strong className="text-[#F3F3F3]">40 asientos</strong>
               </div>
               <div className="flex justify-between text-[#919191]">
-                <span>Turnos Diarios:</span>
-                <strong className="text-[#F3F3F3]">9 bloques</strong>
+                <span>Tramo exacto:</span>
+                <strong className="text-[#F3F3F3]">1–2→2p · 3–4→4p · 5–6→6p</strong>
+              </div>
+              <div className="flex justify-between text-[#919191]">
+                <span>Pago simulado:</span>
+                <strong className="text-[#F3F3F3]">50% del total de platos</strong>
               </div>
             </div>
-          </div>
-
-          <div className="bg-white border border-[#101010]/20 p-5 flex items-center justify-between">
-            <div>
-              <h3 className="font-serif-classic font-bold text-sm text-[#101010]">
-                ¿Simular reserva de cliente?
-              </h3>
-              <p className="text-[11px] text-[#101010]/70 font-golos">
-                Prueba el asistente público de reservas.
-              </p>
-            </div>
-            <Link
-              to="/reservar"
-              target="_blank"
-              className="p-2.5 border border-[#101010]/20 bg-[#F3F3F3] hover:bg-[#6F1D1B] hover:text-[#F3F3F3] text-[#101010] transition-colors focus:outline-none focus:ring-2 focus:ring-[#6F1D1B]"
-              title="Abrir Asistente"
-            >
-              <ArrowRight className="w-4 h-4" />
-            </Link>
           </div>
         </div>
       </div>

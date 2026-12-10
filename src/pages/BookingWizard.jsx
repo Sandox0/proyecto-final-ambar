@@ -1,153 +1,57 @@
-import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Calendar, Sparkles, ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react'
-import { useReservationContext } from '../context/ReservationContext'
+import React from 'react'
+import { AlertCircle, ArrowRight } from 'lucide-react'
+import { useBookingWizard } from '../hooks/useBookingWizard'
 import DateSelector from '../components/client/DateSelector'
+import TableStep from '../components/client/TableStep'
+import PreOrderSelector from '../components/client/PreOrderSelector'
 import ReservationForm from '../components/client/ReservationForm'
 import PaymentStep from '../components/client/PaymentStep'
-import { PROTOTYPE_DATE } from '../data/mockReservations'
 
-// asistente de reserva (3 pasos)
+const WIZARD_STEPS = [
+  { id: 1, label: '01 • FECHA & TURNO' },
+  { id: 2, label: '02 • MESA & ZONA' },
+  { id: 3, label: '03 • PRE-PEDIDO' },
+  { id: 4, label: '04 • DATOS' },
+  { id: 5, label: '05 • PAGO' },
+  { id: 6, label: '06 • VOUCHER', indicatorOnly: true },
+]
+
 export default function BookingWizard() {
-  const navigate = useNavigate()
-  const { getAvailability, addReservation, isLoading } = useReservationContext()
-
-  // paso actual
-  const [currentStep, setCurrentStep] = useState(1)
-
-  // datos de la reserva
-  const [reservationState, setReservationState] = useState({
-    date: PROTOTYPE_DATE,
-    time: '20:00',
-    guests: 2,
-    customerName: '',
-    email: '',
-    phone: '',
-    experience: 'Menú Degustación Raíces (7 Tiempos)',
-    tableLocation: 'Salón Principal (Luz Cenital)',
-    notes: '',
-  })
-
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [submissionError, setSubmissionError] = useState('')
-  const [step1Error, setStep1Error] = useState('')
-  const [collisionWarning, setCollisionWarning] = useState('')
-
-  // useEffect: revisa si el turno sigue disponible
-  useEffect(() => {
-    if (reservationState.date && reservationState.time) {
-      const slotAvail = getAvailability(reservationState.date, reservationState.time)
-      if (slotAvail.isFull || !slotAvail.isAvailable) {
-        setCollisionWarning(
-          `Atención: El turno de las ${reservationState.time} hrs para el ${reservationState.date} ha alcanzado su límite de aforo (4 mesas). Por favor elige otro horario disponible.`
-        )
-      } else if (slotAvail.remainingSeats < Number(reservationState.guests || 2)) {
-        setCollisionWarning(
-          `Cupo limitado: Solo quedan ${slotAvail.remainingSeats} asientos disponibles en este turno.`
-        )
-      } else {
-        setCollisionWarning('')
-      }
-    }
-  }, [reservationState.date, reservationState.time, reservationState.guests])
-
-  // cambia un campo del formulario
-  const handleFieldChange = (field, value) => {
-    setReservationState((prev) => ({
-      ...prev,
-      [field]: value,
-    }))
-    if (submissionError) setSubmissionError('')
-    if (step1Error) setStep1Error('')
-  }
-
-  const handleProceedToStep2 = () => {
-    if (!reservationState.date || !reservationState.time) {
-      setStep1Error('Por favor selecciona una fecha y una hora antes de continuar.')
-      return
-    }
-    setStep1Error('')
-    setCurrentStep(2)
-    window.scrollTo({ top: 120, behavior: 'smooth' })
-  }
-
-  const handleBackToStep1 = () => {
-    setCurrentStep(1)
-    window.scrollTo({ top: 120, behavior: 'smooth' })
-  }
-
-  const handleGoToPayment = () => {
-    // revisa que haya cupo antes de pagar
-    const slot = getAvailability(reservationState.date, reservationState.time)
-    const guests = Number(reservationState.guests || 2)
-
-    if (slot.isFull || slot.remainingSeats < guests) {
-      setSubmissionError(
-        `En este turno solo quedan ${slot.remainingSeats} cupos. Reduce la cantidad de comensales o vuelve al paso 1 y elige otro horario.`
-      )
-      window.scrollTo({ top: 120, behavior: 'smooth' })
-      return
-    }
-
-    setSubmissionError('')
-    setCurrentStep(3)
-    window.scrollTo({ top: 120, behavior: 'smooth' })
-  }
-
-  const handleBackToStep2 = () => {
-    setSubmissionError('')
-    setCurrentStep(2)
-    window.scrollTo({ top: 120, behavior: 'smooth' })
-  }
-
-  // guarda la reserva y va al voucher
-  const handleFinalSubmit = (payment) => {
-    setIsSubmitting(true)
-    setSubmissionError('')
-
-    setTimeout(() => {
-      const result = addReservation({
-        customerName: reservationState.customerName,
-        email: reservationState.email,
-        phone: reservationState.phone,
-        date: reservationState.date,
-        time: reservationState.time,
-        guests: Number(reservationState.guests || 2),
-        experience: reservationState.experience,
-        tableLocation: reservationState.tableLocation,
-        notes: reservationState.notes,
-        status: 'confirmed',
-        payment,
-      })
-
-      setIsSubmitting(false)
-
-      if (result.success) {
-        navigate('/reserva-exitosa', {
-          state: { reservation: result.reservation },
-        })
-      } else {
-        setSubmissionError(result.message || 'Error al procesar la reserva.')
-      }
-    }, 600)
-  }
-
-  // si el turno está lleno, se bloquea el botón
-  const slot = getAvailability(reservationState.date, reservationState.time)
-  const turnoDisponible = slot.isAvailable && !slot.isFull
+  const {
+    currentStep,
+    reservationState,
+    isSubmitting,
+    submissionError,
+    step1Error,
+    step2Error,
+    collisionWarning,
+    tableAlert,
+    showApiFallbackNotice,
+    occupiedTableIds,
+    preOrderSubtotal,
+    isStep1NextDisabled,
+    getAvailability,
+    goToStep,
+    handleFieldChange,
+    handleDateChange,
+    handleTimeChange,
+    handleGuestsChange,
+    handleZoneChange,
+    handleSelectPaymentMethod,
+    handleSelectTable,
+    handleUpdateItemQuantity,
+    handleProceedToStep2,
+    handleProceedToStep3,
+    handleProceedToPayment,
+    handleConfirmPayment,
+  } = useBookingWizard()
 
   return (
     <div className="w-full bg-[#F3F3F3] text-[#101010] font-golos py-12 px-6 sm:px-12 lg:px-20 min-h-screen">
       <div className="max-w-6xl mx-auto space-y-12">
-        <header className="pb-8 border-b border-[#101010]/20 space-y-4">
-          <div className="flex items-center gap-3">
-            <span className="w-2 h-2 rounded-full bg-[#6F1D1B]" aria-hidden="true" />
-            <span className="text-xs uppercase font-mono tracking-[0.25em] text-[#6F1D1B] font-bold">
-              Protocolo de Reserva • Sala & Fuego
-            </span>
-          </div>
-
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        {/* ENCABEZADO EDITORIAL DEL ASISTENTE */}
+        <header className="pb-8 border-b border-[#101010]/20 space-y-6">
+          <div className="space-y-4">
             <div>
               <h1 className="font-serif-classic text-4xl sm:text-6xl uppercase tracking-tight text-[#101010]">
                 Reserva tu Mesa
@@ -157,65 +61,63 @@ export default function BookingWizard() {
               </p>
             </div>
 
-            {/* barra de pasos */}
-            <nav aria-label="Progreso de la reserva" className="flex items-center gap-4 text-xs font-mono">
-              <button
-                type="button"
-                onClick={() => currentStep > 1 && setCurrentStep(1)}
-                disabled={currentStep === 1}
-                aria-current={currentStep === 1 ? 'step' : undefined}
-                aria-label="Paso 1: Fecha y Turno"
-                className={`p-2 border transition-all focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 ${
-                  currentStep === 1
-                    ? 'bg-[#101010] text-[#F3F3F3] border-[#101010] font-bold shadow-xs'
-                    : 'bg-white hover:bg-[#EAEAEA] text-[#101010] border-[#101010]/25 cursor-pointer'
-                }`}
-              >
-                01 • FECHA & TURNO
-              </button>
+            <nav
+              aria-label="Progreso de la reserva"
+              className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] font-mono pt-2"
+            >
+              {WIZARD_STEPS.map((step, index) => {
+                const isActive = currentStep === step.id
+                const isCompleted = currentStep > step.id && !step.indicatorOnly
+                const canClick = isCompleted
 
-              <span className="text-[#101010]/40" aria-hidden="true">
-                —
-              </span>
+                return (
+                  <React.Fragment key={step.id}>
+                    {step.indicatorOnly ? (
+                      <div className="px-3 py-2 border bg-white/30 text-[#101010]/40 border-[#101010]/10">
+                        {step.label}
+                      </div>
+                    ) : canClick ? (
+                      <button
+                        type="button"
+                        onClick={() => goToStep(step.id)}
+                        aria-label={`Volver al paso ${step.id}: ${step.label}`}
+                        className="px-3 py-2 border bg-white hover:bg-[#EAEAEA] text-[#101010] border-[#101010]/25 cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2"
+                      >
+                        {step.label}
+                      </button>
+                    ) : (
+                      <div
+                        aria-current={isActive ? 'step' : undefined}
+                        className={`px-3 py-2 border transition-all ${
+                          isActive
+                            ? 'bg-[#101010] text-[#F3F3F3] border-[#101010] font-bold'
+                            : 'bg-white/50 text-[#101010]/50 border-[#101010]/15'
+                        }`}
+                      >
+                        {step.label}
+                      </div>
+                    )}
 
-              <div
-                aria-current={currentStep === 2 ? 'step' : undefined}
-                className={`p-2 border transition-all ${
-                  currentStep === 2
-                    ? 'bg-[#101010] text-[#F3F3F3] border-[#101010] font-bold shadow-xs'
-                    : 'bg-white/50 text-[#101010]/50 border-[#101010]/15'
-                }`}
-              >
-                02 • FICHA TÉCNICA
-              </div>
-
-              <span className="text-[#101010]/40" aria-hidden="true">
-                —
-              </span>
-
-              <div
-                aria-current={currentStep === 3 ? 'step' : undefined}
-                className={`p-2 border transition-all ${
-                  currentStep === 3
-                    ? 'bg-[#101010] text-[#F3F3F3] border-[#101010] font-bold shadow-xs'
-                    : 'bg-white/50 text-[#101010]/50 border-[#101010]/15'
-                }`}
-              >
-                03 • PAGO
-              </div>
-
-              <span className="text-[#101010]/40" aria-hidden="true">
-                —
-              </span>
-
-              <div className="p-2 border bg-white/30 text-[#101010]/40 border-[#101010]/10">
-                04 • VOUCHER
-              </div>
+                    {index < WIZARD_STEPS.length - 1 && (
+                      <span className="text-[#101010]/40" aria-hidden="true">
+                        —
+                      </span>
+                    )}
+                  </React.Fragment>
+                )
+              })}
             </nav>
           </div>
         </header>
 
-        {/* aviso de turno lleno */}
+        {/* AVISO DISCRETO DE RESPALDO LOCAL */}
+        {showApiFallbackNotice && (
+          <p className="text-[11px] font-mono text-[#101010]/65">
+            API no disponible, usando datos locales
+          </p>
+        )}
+
+        {/* ALERTA DE COLISIÓN O AFORO MÁXIMO */}
         {collisionWarning && (
           <div
             role="alert"
@@ -227,6 +129,7 @@ export default function BookingWizard() {
           </div>
         )}
 
+        {/* ERROR DE VALIDACIÓN DEL PASO 1 */}
         {step1Error && (
           <div
             role="alert"
@@ -237,15 +140,15 @@ export default function BookingWizard() {
           </div>
         )}
 
-        {/* contenido de cada paso */}
+        {/* CONTENIDO DEL WIZARD */}
         <main className="space-y-8">
           {currentStep === 1 && (
             <div className="space-y-12">
               <DateSelector
                 selectedDate={reservationState.date}
-                onDateChange={(val) => handleFieldChange('date', val)}
+                onDateChange={handleDateChange}
                 selectedTime={reservationState.time}
-                onTimeChange={(val) => handleFieldChange('time', val)}
+                onTimeChange={handleTimeChange}
                 getAvailability={getAvailability}
               />
 
@@ -253,15 +156,10 @@ export default function BookingWizard() {
                 <button
                   type="button"
                   onClick={handleProceedToStep2}
-                  disabled={
-                    !reservationState.date ||
-                    !reservationState.time ||
-                    isLoading ||
-                    !turnoDisponible
-                  }
+                  disabled={isStep1NextDisabled}
                   className="inline-flex items-center gap-3 px-8 py-4 bg-[#6F1D1B] hover:bg-[#8B2624] text-[#F3F3F3] text-xs uppercase tracking-[0.2em] font-medium transition-all shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#6F1D1B] focus:ring-offset-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <span>Continuar a Ficha Técnica de Mesa</span>
+                  <span>Continuar a Mesa y Zona</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
@@ -269,11 +167,37 @@ export default function BookingWizard() {
           )}
 
           {currentStep === 2 && (
+            <TableStep
+              guests={reservationState.guests}
+              zone={reservationState.zone}
+              tableId={reservationState.tableId}
+              occupiedTableIds={occupiedTableIds}
+              tableAlert={tableAlert}
+              stepError={step2Error}
+              onGuestsChange={handleGuestsChange}
+              onZoneChange={handleZoneChange}
+              onSelectTable={handleSelectTable}
+              onBack={() => goToStep(1)}
+              onNext={handleProceedToStep3}
+            />
+          )}
+
+          {currentStep === 3 && (
+            <PreOrderSelector
+              items={reservationState.items}
+              onUpdateItemQuantity={handleUpdateItemQuantity}
+              onBack={() => goToStep(2)}
+              onNext={() => goToStep(4)}
+            />
+          )}
+
+          {currentStep === 4 && (
             <ReservationForm
               formData={reservationState}
               onChange={handleFieldChange}
-              onSubmit={handleGoToPayment}
-              onBack={handleBackToStep1}
+              onSubmit={handleProceedToPayment}
+              onBack={() => goToStep(3)}
+              onGoToPreOrder={() => goToStep(3)}
               selectedDate={reservationState.date}
               selectedTime={reservationState.time}
               isSubmitting={isSubmitting}
@@ -281,24 +205,23 @@ export default function BookingWizard() {
             />
           )}
 
-          {currentStep === 3 && (
+          {currentStep === 5 && (
             <PaymentStep
               guests={reservationState.guests}
-              date={reservationState.date}
-              time={reservationState.time}
-              onBack={handleBackToStep2}
-              onConfirm={handleFinalSubmit}
+              items={reservationState.items}
+              preOrderSubtotal={preOrderSubtotal}
+              paymentMethod={reservationState.paymentMethod}
+              onSelectPaymentMethod={handleSelectPaymentMethod}
+              onConfirmPayment={handleConfirmPayment}
+              onBack={() => goToStep(4)}
               isSubmitting={isSubmitting}
               errorMessage={submissionError}
             />
           )}
         </main>
 
+        {/* PIE TÉCNICO DE CONDICIONES */}
         <footer className="pt-8 border-t border-[#101010]/15 flex flex-wrap items-center justify-between gap-4 text-[11px] font-mono text-[#101010]/70">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#6F1D1B]" aria-hidden="true" />
-            <span>Garantía de S/. 50 por comensal, descontable de tu cuenta</span>
-          </div>
           <div className="flex items-center gap-6">
             <span>Cancelación gratuita hasta 24h antes</span>
             <span>•</span>
