@@ -168,14 +168,14 @@ proyecto-final-ambar/
 
 ## 8. Resultados de Pruebas de Usabilidad
 
-**Participantes:** 3 personas de 25, 20 y 15 años.  
+**Participantes:** 3 personas de distintas edades.  
 **Tareas:** reservar una mesa para 4 personas, agregar un plato y pagar (con datos inventados), y entrar como administrador para cambiar los comensales de una reserva y revisar los reportes.
 
 | Usuario | Hallazgo | Resultado |
 | :--- | :--- | :--- |
 | Gabriel (25 años, unos 3 min) | Elegir la mesa solo por número no permitía ver su ubicación. | **Aplicado:** plano visual de mesas tipo cine. |
 | Sebastián (20 años, unos 5 min) | La carta del pre-pedido es una lista larga que obliga a bajar mucho. | Mejora futura: carrusel de 5 platos con flechas. |
-| Miguel (15 años) | Faltan animaciones y un tema oscuro. | Mejora futura. |
+| Miguel | Faltan animaciones y un tema oscuro. | Mejora futura. |
 
 **Conclusión:** se aplicó la mejora que más afectaba al cliente (el plano de mesas). Las otras dos quedaron como trabajo futuro por falta de tiempo.
 
