@@ -100,8 +100,3 @@ Resultado esperado: 38 tests pasando, 0 fallos, y build en 0 errores.
 - Los turnos y el horario de apertura y cierre se guardan en el navegador (`localStorage`), no en la base de datos. El backend solo acepta los turnos fijos 13:00–14:30 y 19:30–21:30 (`TURNOS_PERMITIDOS` en `ReservaController`). Si agregas un turno nuevo en Ajustes, hay que sumarlo también ahí.
 - El backend calcula siempre el anticipo como 50% de los platos. Si cambias el porcentaje en Ajustes, solo aplica a las reservas guardadas localmente.
 - Los reportes combinan las reservas de la API con las locales. Si el backend está apagado, solo se ven las locales.
-
-## Enlaces
-
-- Demo en vivo (frontend, versión anterior sin Laravel): https://ambar-peru.netlify.app/
-- Repositorio GitHub: [pendiente: URL del repo]
