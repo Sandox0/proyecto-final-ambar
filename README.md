@@ -1,16 +1,20 @@
 # Ámbar — Cocina Experimental
-### Sistema de Gestión de Reservas de Alta Cocina (React + Laravel API en Local)
+### Sistema de Gestión de Reservas de Alta Cocina (React + Laravel API)
 
 **Curso:** Desarrollo de Interfaces 2  
 **Ciclo:** 3 — IDAT  
-**Repositorio de GitHub:** [pendiente: enlace de GitHub]  
+**Examen:** Evaluación Final  
+**Integrantes:** Felip Moisés Gamboa Vivenes, Ronny Humberto Herrera Sanchez y Andrea Paola Carhuas Cabrera  
+**Repositorio de GitHub:** https://github.com/Sandox0/proyecto-final-ambar  
+**Diseño en Figma:** https://www.figma.com/design/Y7S8eOYfa9fWAogjwI4bPl/ambar-restaurante  
+**Prototipo interactivo:** https://www.figma.com/proto/Y7S8eOYfa9fWAogjwI4bPl/ambar-restaurante?node-id=126-20&p=f&t=cXcRWoLwnFHMHNtX-1&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=126%3A20&show-proto-sidebar=1  
 **Enfoque:** Single Page Application (SPA) desarrollada con React 18, Vite, Tailwind CSS, React Router DOM y Lucide React.
 
 ---
 
 ## 1. Identidad Visual y Sistema de Diseño
 
-La interfaz se diseñó, implementó y validó directamente en código (sin enlace externo de Figma), bajo una dirección visual **editorial, sobria y de alto contraste** inspirada en la gastronomía de investigación y el territorio peruano:
+La interfaz se diseñó primero en Figma (wireframes y prototipo interactivo, enlaces arriba) y luego se implementó en React, bajo una dirección visual **editorial, sobria y de alto contraste** inspirada en la gastronomía de investigación y el territorio peruano:
 
 ### Paleta de Colores (Hexadecimales Literales)
 * **Burdeos (`#6F1D1B`):** Color de acento principal para llamadas a la acción (CTA), indicadores de paso activo, bordes de foco, estados seleccionados y gradiente del mapa de calor en el calendario administrativo.
@@ -42,7 +46,7 @@ La interfaz se diseñó, implementó y validó directamente en código (sin enla
 * **Framework y Lenguaje:** Laravel 12 (`laravel/framework` `^12.0`) + PHP 8.2 (`^8.2`).
 * **Base de Datos:** MySQL (`idatrestaurant2026` en XAMPP, `127.0.0.1:3306`).
 * **CORS:** `config/cors.php` habilitado únicamente para `http://localhost:5173` y `http://localhost:5174` sobre `api/*`.
-* **Estado actual:** El backend Laravel corre únicamente en local (`php artisan serve`). El módulo cliente consume la API con `VITE_API_URL=http://127.0.0.1:8000/api` y cae a datos locales con el aviso *"API no disponible, usando datos locales"* si el servidor Laravel está apagado. El módulo admin sigue usando `localStorage` en esta fase y el sitio en vivo continúa con el mock y admin abierto porque aún no se ha redesplegado.
+* **Estado actual:** El backend Laravel corre en local (`php artisan serve`, carpeta `backend/`). El front consume la API con `VITE_API_URL=http://127.0.0.1:8000/api` (mesas, platos, disponibilidad y reservas) y, si el servidor está apagado, cae a datos locales (`localStorage`) con el aviso *"API no disponible, usando datos locales"*. El panel admin usa un acceso simulado (un solo administrador); la API todavía no exige autenticación, por eso no está publicada en internet.
 
 ---
 
@@ -53,23 +57,25 @@ La interfaz se diseñó, implementó y validó directamente en código (sin enla
 * `/carta` — **Carta Experimental (`Menu.jsx`):** Muestra los platos activos de la carta editable (20 platos iniciales: 4 entradas, 6 platos de fondo, 4 postres y 6 bebidas) con foto, descripción, precio en soles (`S/`), alérgenos y filtro por categoría.
 * `/reservar` — **Asistente de Reservas en 6 Pasos (`BookingWizard.jsx`):**
   1. **Paso 1 (`DateSelector.jsx`):** Selección de fecha (respetando fechas bloqueadas desde el admin) y horario configurado en `useRestaurantSettings`.
-  2. **Paso 2 (`TableStep.jsx` + `TableSelector.jsx`):** Selección de comensales (por defecto `1–6`), zona (`Cocina Abierta & Barra`, `Salón Principal (Luz Cenital)`, `Terraza Botánica`) y mesa activa disponible según tramo exacto.
+  2. **Paso 2 (`TableStep.jsx` + `TableSelector.jsx`):** Selección de comensales (por defecto `1–6`), zona (`Cocina Abierta & Barra`, `Salón Principal (Luz Cenital)`, `Terraza Botánica`) y mesa en un **plano visual del salón** (como los asientos de un cine). Las mesas ocupadas o que no corresponden al tamaño del grupo aparecen deshabilitadas.
   3. **Paso 3 (`PreOrderSelector.jsx`):** Carta / Pre-pedido opcional con botones `+` / `-`, subtotal en vivo y posibilidad de avanzar con `S/ 0` (*"Sin pre-pedido"*).
   4. **Paso 4 (`ReservationForm.jsx`):** Datos del titular, restricciones/alergias y resumen lateral.
   5. **Paso 5 (`PaymentStep.jsx`):** Pago simulado según la fórmula configurada (por defecto `50%` de platos + `S/ 50 × comensales` ahora, `50%` de platos pendiente en el local) y 4 métodos (`tarjeta`, `yape`, `plin`, `transferencia`).
   6. **Paso 6 (`BookingSuccess.jsx`):** Indicador final que redirige a `/reserva-exitosa`.
 * `/reserva-exitosa` — **Voucher Digital (`BookingSuccess.jsx`):** Comprobante oficial con código de reserva, fecha, hora, comensales, zona, mesa, pre-pedido, resumen de pago simulado e impresión (`window.print()`). Redirige a `/reservar` si falta `location.state.reservation`.
 
-### Módulo Administrador (Protegido por Login Único en esta copia `-05nov`)
-*(Nota: en esta copia local todas las rutas `/admin/*` requieren autenticación. El sitio en vivo actual todavía mantiene el admin abierto sin login porque no se ha redesplegado).*
+### Módulo Administrador (Protegido por login simulado de un solo administrador)
+*(Nota: todas las rutas `/admin/*` requieren iniciar sesión. Es un acceso simulado para el prototipo, no autenticación real.)*
 
 * `/admin/login` — **Acceso Administrativo (`AdminLogin.jsx`):** Login para un único administrador (`admin@ambar.pe`, contraseña inicial `admin123`, sin otros usuarios ni roles) con el aviso visible *"Acceso simulado para prototipo, no es autenticación real"*. Si ya está autenticado, redirige a `/admin/dashboard`.
 * `/admin/dashboard` — **Dashboard Operativo (`AdminDashboard.jsx`):** 4 tarjetas KPI (`StatCard.jsx`), lista de reservas prioritarias y bloque de reglas operativas.
 * `/admin/calendario` — **Calendario de Ocupación (`AdminCalendar.jsx` + `CalendarGrid.jsx`):** Grilla mensual con mapa de calor en `#6F1D1B` y panel lateral de inspección diaria.
-* `/admin/reservas` — **Gestor CRUD (`AdminReservations.jsx` + `DataTable.jsx`):** Búsqueda, filtros por estado, cambio de estado con validación de aforo al reactivar (`role="alert"`) y botón `+ Reserva Rápida`.
+* `/admin/reservas` — **Gestor CRUD (`AdminReservations.jsx` + `DataTable.jsx`):** Búsqueda, filtros por estado, cambio de estado con validación de aforo al reactivar (`role="alert"`), edición en una ventana modal (que sugiere una mesa libre), eliminación con confirmación y botón `+ Reserva Rápida`.
+* `/admin/reportes` — **Reportes (`AdminReports.jsx`):** Indicadores por período (hoy, 7 y 30 días, mes, historial o rango personalizado): reservas por estado, tasa de confirmación y cancelación, comensales y anticipos cobrados.
 * `/admin/carta` — **Gestión de Carta (`AdminMenu.jsx` + `DishForm.jsx`):** Lista de platos con filtro por categoría, añadir, editar, activar/desactivar y eliminar con confirmación.
 * `/admin/mesas` — **Gestión de Mesas (`AdminTables.jsx` + `TableForm.jsx`):** Lista de mesas con filtro por zona, añadir, editar, activar/desactivar y eliminar (protegiendo la cobertura mínima por zona y bloqueando el borrado si hay reservas activas).
 * `/admin/ajustes` — **Ajustes del Restaurante (`AdminRestaurantSettings.jsx`):** Edición de horarios de atención, fórmula de pago simulado, datos del restaurante (correo, teléfono, dirección, máximo de comensales) y bloqueo de fechas.
+* `/admin/historial` — **Historial de cambios (`AdminHistory.jsx`):** Registro de las acciones hechas en el panel.
 * `/admin/configuracion` — **Cambiar Contraseña (`AdminSettings.jsx`):** Valida contraseña actual, nueva de mínimo 8 caracteres y confirmación coincidente; guarda en `localStorage` y cierra sesión para volver a entrar.
 
 ---
@@ -116,12 +122,15 @@ La interfaz se diseñó, implementó y validó directamente en código (sin enla
 ## 6. Estructura Real del Proyecto
 
 ```text
-proyecto-parcial-ambar/
+proyecto-final-ambar/
  ├── index.html
  ├── package.json
- ├── public/_redirects
+ ├── vercel.json
+ ├── backend/                (API Laravel 12 + MySQL)
+ ├── docs/
+ ├── .github/workflows/ci.yml
  ├── tailwind.config.js / postcss.config.js / vite.config.js
- ├── PRODUCT.md / README.md / DOCUMENTACION_PROYECTO.md / CARACTERISTICAS_DEL_PROYECTO.md
+ ├── README.md
  └── src/
       ├── main.jsx / App.jsx / index.css
       ├── context/
@@ -143,7 +152,7 @@ proyecto-parcial-ambar/
       │    └── admin/  (StatCard.jsx, CalendarGrid.jsx, DataTable.jsx, DishForm.jsx, TableForm.jsx)
       └── pages/
            ├── Home.jsx / Menu.jsx / BookingWizard.jsx / BookingSuccess.jsx
-           └── AdminLogin.jsx / AdminDashboard.jsx / AdminCalendar.jsx / AdminReservations.jsx / AdminMenu.jsx / AdminTables.jsx / AdminRestaurantSettings.jsx / AdminSettings.jsx
+           └── AdminLogin.jsx / AdminDashboard.jsx / AdminCalendar.jsx / AdminReservations.jsx / AdminReports.jsx / AdminHistory.jsx / AdminMenu.jsx / AdminTables.jsx / AdminRestaurantSettings.jsx / AdminSettings.jsx
 ```
 
 ---
@@ -153,26 +162,30 @@ proyecto-parcial-ambar/
 * **`React.memo`:** `MenuCard` (`Menu.jsx`), `TableButton` (`TableSelector.jsx`) y `PreOrderDishRow` (`PreOrderSelector.jsx`).
 * **`useCallback`:** Manejadores de mesa, zona, comensales, pre-pedido, fecha, horario y pago en `BookingWizard.jsx`, y `getNextAvailableSlot` en `DateSelector.jsx`.
 * **`useMemo`:** `zoneTables`, `lunchSlots`/`dinnerSlots`, `occupiedTableIds`, `preOrderSubtotal`, `paymentBreakdown`, `sections` y `visibleSections`.
-* **`React.lazy` + `Suspense` (`src/App.jsx`):** Carga diferida de las 12 páginas de cliente y admin, reduciendo el bundle JS inicial de **`408.33 kB`** (`101.31 kB` gzip, `1617` módulos, `1.21 s`) a **`223.98 kB`** (`70.31 kB` gzip, `1618` módulos, `1.21 s`), manteniendo **`12/12` tests pasando** en `npm test`.
+* **`React.lazy` + `Suspense` (`src/App.jsx`):** Carga diferida de las 14 páginas de cliente y admin, lo que reduce el JavaScript que se descarga al entrar. Las **`38/38` pruebas** pasan con `npm test`.
 
 ---
 
 ## 8. Resultados de Pruebas de Usabilidad
 
-Participantes: [pendiente, 1 a 2 personas]  
-Tareas: [pendiente]  
-Problema 1: [qué dudó, dónde, qué se cambió]  
-Problema 2: [qué dudó, dónde, qué se cambió]  
-Problema 3: [si aplica]  
-Conclusión: [pendiente]
+**Participantes:** 3 personas de 25, 20 y 15 años.  
+**Tareas:** reservar una mesa para 4 personas, agregar un plato y pagar (con datos inventados), y entrar como administrador para cambiar los comensales de una reserva y revisar los reportes.
+
+| Usuario | Hallazgo | Resultado |
+| :--- | :--- | :--- |
+| Gabriel (25 años, unos 3 min) | Elegir la mesa solo por número no permitía ver su ubicación. | **Aplicado:** plano visual de mesas tipo cine. |
+| Sebastián (20 años, unos 5 min) | La carta del pre-pedido es una lista larga que obliga a bajar mucho. | Mejora futura: carrusel de 5 platos con flechas. |
+| Miguel (15 años) | Faltan animaciones y un tema oscuro. | Mejora futura. |
+
+**Conclusión:** se aplicó la mejora que más afectaba al cliente (el plano de mesas). Las otras dos quedaron como trabajo futuro por falta de tiempo.
 
 ---
 
 ## 9. Mantenimiento y CI/CD
 
-![Estado de CI]([URL-del-repo]/actions/workflows/ci.yml/badge.svg)
+![Estado de CI](https://github.com/Sandox0/proyecto-final-ambar/actions/workflows/ci.yml/badge.svg)
 
-* **Workflow de Integración Continua (`.github/workflows/ci.yml`):** Se ejecuta automáticamente en cada `push` y `pull_request` hacia la rama `main` utilizando **Node.js 20**. Instala dependencias limpias (`npm ci`), ejecuta las pruebas (`npm test`) y valida la compilación de producción (`npm run build`). Si falla cualquier prueba o el build, el workflow falla y bloquea la integración.
+* **Workflow de Integración Continua (`.github/workflows/ci.yml`):** Se ejecuta automáticamente en cada `push` y `pull_request` hacia la rama `main` utilizando **Node.js 24**. Instala dependencias limpias (`npm ci`), ejecuta las pruebas (`npm test`) y valida la compilación de producción (`npm run build`). Si falla cualquier prueba o el build, el workflow falla y bloquea la integración.
 * **Comandos en local:**
   * `npm test`: ejecuta las pruebas unitarias y de componentes con Vitest.
   * `npm run test:coverage`: genera el reporte de cobertura.
@@ -213,17 +226,31 @@ Conclusión: [pendiente]
 
 ## 11. Instrucciones de Instalación y Ejecución
 
-### Backend Laravel (en carpeta `idatrestaurant2026` de XAMPP)
+### Backend Laravel (carpeta `backend/`, con XAMPP y MySQL encendidos)
 ```bash
+cd backend
+composer install
+copy .env.example .env      # en Linux/Mac: cp .env.example .env
+php artisan key:generate
 php artisan migrate:fresh --seed
 php artisan serve
 ```
+La base de datos debe existir en MySQL con el mismo nombre que `DB_DATABASE` en `backend/.env`.
 
-### Frontend React (en esta carpeta)
+### Frontend React (en la raíz del repositorio)
 ```bash
 npm install
+copy .env.example .env      # en Linux/Mac: cp .env.example .env
 npm run dev
 npm test
 npm run build
 npm run preview
 ```
+
+Acceso al panel: `/admin/login` con `admin@ambar.pe` / `admin123` (acceso simulado).
+
+### Limitaciones conocidas
+* La API no tiene autenticación: está pensada para usarse en local.
+* Los horarios y ajustes del restaurante se guardan en `localStorage`, no en la base de datos.
+* Cancelar una reserva todavía no pide confirmación.
+* Pendientes por pruebas de usabilidad: carrusel en la carta, animaciones y tema oscuro.
