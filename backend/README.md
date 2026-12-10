@@ -1,61 +1,108 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Ámbar: API del Back End
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST hecha con **Laravel 12** y **MySQL** para la aplicación de reservas de Ámbar, un restaurante de cocina experimental en Barranco, Lima. Es la parte de back end del examen final de Desarrollo de Interfaces 2 (IDAT). El front end en React está en la raíz de este repositorio.
 
-## About Laravel
+## Requisitos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.2 o superior y Composer
+- MySQL (por ejemplo con XAMPP)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Instalación
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. Enciende MySQL en XAMPP.
+2. Crea una base de datos llamada `idatrestaurant2026` en phpMyAdmin (cotejamiento `utf8mb4_unicode_ci`).
+3. En esta carpeta (`backend/`) corre:
 
-## Learning Laravel
+```bash
+composer install
+copy .env.example .env        # en Mac o Linux: cp .env.example .env
+php artisan key:generate
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+4. Revisa que el archivo `.env` tenga estos datos:
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+```
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=idatrestaurant2026
+DB_USERNAME=root
+DB_PASSWORD=
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+5. Crea las tablas y carga los datos iniciales:
 
-## Laravel Sponsors
+```bash
+php artisan migrate --seed
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+6. Enciende el servidor y déjalo abierto:
 
-### Premium Partners
+```bash
+php artisan serve
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+La API queda en `http://127.0.0.1:8000/api`.
 
-## Contributing
+## Base de datos
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Tabla | Qué guarda |
+| :--- | :--- |
+| `mesa` | Las 10 mesas del salón (40 asientos) en 3 zonas |
+| `platos` | Los 20 platos de la carta |
+| `cliente` | Datos de quien reserva |
+| `reserva` | Fecha, hora, comensales, mesa, estado y pago |
+| `reserva_plato` | Platos del pre-pedido de cada reserva (cantidad y precio) |
 
-## Code of Conduct
+El seeder carga las mesas y los platos. Las tablas `cliente` y `reserva` empiezan vacías hasta que se haga una reserva.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Endpoints
 
-## Security Vulnerabilities
+| Método | Ruta | Qué hace |
+| :--- | :--- | :--- |
+| GET | `/api/test` | Comprueba que la API funciona |
+| GET, POST | `/api/mesas` | Lista o crea mesas |
+| GET, PUT, DELETE | `/api/mesas/{id}` | Ver, editar o eliminar una mesa |
+| GET, POST | `/api/platos` | Lista o crea platos |
+| GET, PUT, DELETE | `/api/platos/{id}` | Ver, editar o eliminar un plato |
+| GET, POST | `/api/clientes` | Lista o crea clientes |
+| GET, PUT, DELETE | `/api/clientes/{id}` | Ver, editar o eliminar un cliente |
+| GET, POST | `/api/reservas` | Lista o crea reservas |
+| GET, PUT, DELETE | `/api/reservas/{id}` | Ver, editar o eliminar una reserva |
+| GET | `/api/disponibilidad` | Mesas libres según `fecha`, `hora` y `comensales` |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Las respuestas son JSON con estos códigos: `200` (correcto), `201` (creado), `404` (no existe) y `422` (datos no válidos).
 
-## License
+## Reglas de negocio
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **Mesa según el grupo:** 1 o 2 personas van en mesa de 2, 3 o 4 en mesa de 4, y 5 o 6 en mesa de 6. Máximo 6 comensales por reserva.
+- **Turnos permitidos:** 13:00, 13:30, 14:00, 14:30, 19:30, 20:00, 20:30, 21:00 y 21:30.
+- **Mesa ocupada:** no se puede reservar una mesa que ya tiene otra reserva en el mismo turno. La API responde `422`.
+- **Pago simulado:** el backend calcula el subtotal con los precios reales de los platos. Se paga ahora el 50 % del subtotal más S/ 50 por comensal, y el otro 50 % queda pendiente en el local.
+- **Métodos de pago:** tarjeta, Yape, Plin o transferencia.
+
+## Pruebas rápidas
+
+Con el servidor encendido, abre en el navegador:
+
+- `http://127.0.0.1:8000/api/mesas` → debe mostrar las mesas en JSON
+- `http://127.0.0.1:8000/api/platos` → debe mostrar los 20 platos
+- `http://127.0.0.1:8000/api/test` → debe mostrar "api funcionando"
+
+## Problemas frecuentes
+
+- **`SQLSTATE[HY000] [2002]` o "Connection refused":** MySQL está apagado o `php artisan serve` no está corriendo. Enciéndelos y vuelve a intentar.
+- **La base de datos no existe:** créala en phpMyAdmin con el mismo nombre que `DB_DATABASE` en el `.env` y repite `php artisan migrate --seed`.
+- **La página de React muestra "API no disponible, usando datos locales":** el backend está apagado. Corre `php artisan serve` y recarga la página.
+- **Error de CORS en el navegador:** el front debe abrirse en `localhost:5173`, `5174` o `5175`, que son los orígenes que permite `config/cors.php`.
+
+## Limitaciones conocidas
+
+- La API **no tiene autenticación**, por eso está pensada para usarse solo en local.
+- Los horarios y ajustes del restaurante se guardan en el navegador del front, no en la base de datos.
+- Si se agrega un turno nuevo desde el panel de administración, también hay que sumarlo a `TURNOS_PERMITIDOS` en `ReservaController`.
+
+## Enlaces
+
+- Repositorio: https://github.com/Sandox0/proyecto-final-ambar
+- Diseño en Figma: https://www.figma.com/design/Y7S8eOYfa9fWAogjwI4bPl/ambar-restaurante
