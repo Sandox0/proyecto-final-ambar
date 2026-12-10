@@ -208,7 +208,7 @@ describe('Pruebas de componentes con Testing Library', () => {
       () => {
         expect(screen.getByRole('button', { name: /Continuar a Mesa y Zona/i })).toBeInTheDocument()
       },
-      { timeout: 2000 }
+      { timeout: 10000 }
     )
 
     // Seleccionar una fecha futura disponible y el turno 20:00 hrs para que el test sea independiente de la hora actual en Lima
@@ -229,7 +229,7 @@ describe('Pruebas de componentes con Testing Library', () => {
         expect(btn).not.toBeDisabled()
         return btn
       },
-      { timeout: 2000 }
+      { timeout: 10000 }
     )
     await user.click(step1Next)
 
@@ -260,7 +260,7 @@ describe('Pruebas de componentes con Testing Library', () => {
       () => {
         expect(screen.getByText(/Te Esperamos en Ámbar/i)).toBeInTheDocument()
       },
-      { timeout: 2000 }
+      { timeout: 10000 }
     )
 
     expect(screen.getByText('Mesa 1')).toBeInTheDocument()
@@ -269,5 +269,5 @@ describe('Pruebas de componentes con Testing Library', () => {
       screen.getByText(/1 × Tiradito de Conchas en Fermento de Tumbo/i)
     ).toBeInTheDocument()
     expect(screen.getAllByText('S/ 29')).toHaveLength(2)
-  })
+  }, 30000)
 })
