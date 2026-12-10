@@ -96,6 +96,9 @@ Con el servidor encendido, abre en el navegador:
 - **La página de React muestra "API no disponible, usando datos locales":** el backend está apagado. Corre `php artisan serve` y recarga la página.
 - **Error de CORS en el navegador:** el front debe abrirse en `localhost:5173`, `5174` o `5175`, que son los orígenes que permite `config/cors.php`.
 
+- **`Your lock file does not contain a compatible set of packages` al correr `composer install`:** el `composer.lock` es más viejo que tu versión de PHP. Corre `composer update nette/schema nette/utils` y vuelve a probar.
+- **Falta la carpeta `vendor`:** no se ha corrido `composer install`; el ZIP de GitHub no la incluye.
+
 ## Limitaciones conocidas
 
 - La API **no tiene autenticación**, por eso está pensada para usarse solo en local.
